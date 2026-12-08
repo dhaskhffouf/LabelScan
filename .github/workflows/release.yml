@@ -1,0 +1,47 @@
+name: Release APK
+
+# Đẩy tag dạng v1.0.1 là tự build APK đã ký và tạo Release
+on:
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.9"
+
+      - name: Giải mã keystore
+        run: echo "${{ secrets.KEYSTORE_BASE64 }}" | base64 -d > "$RUNNER_TEMP/release.jks"
+
+      - name: Build APK
+        env:
+          KEYSTORE_PATH: ${{ runner.temp }}/release.jks
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          VERSION="${GITHUB_REF_NAME#v}"
+          gradle assembleRelease \
+            -PversionName="$VERSION" \
+            -PversionCode="$GITHUB_RUN_NUMBER" \
+            -PupdateRepo="$GITHUB_REPOSITORY"
+          cp app/build/outputs/apk/release/app-release.apk "LabelScan_project.apk"
+
+      - name: Tạo Release
+        uses: softprops/action-gh-release@v2
+        with:
+          files: LabelScan_project.apk
+          generate_release_notes: true
