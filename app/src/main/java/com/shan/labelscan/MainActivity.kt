@@ -146,7 +146,10 @@ fun App(vm: MainVM = viewModel()) {
         CameraScreen(
             known = rolls.map { it.item }.distinct(),
             existing = rolls.map { it.lot }.toSet(),
-            onResult = { scanning = false; review = it },
+            onResult = {
+                if (it.lot in rolls.map { r -> r.lot }) Beep.duplicate(ctx) else Beep.ok(ctx)
+                scanning = false; review = it
+            },
             onClose = { scanning = false }
         )
     } else {
